@@ -67,9 +67,12 @@
         await sb.auth.signOut();
       });
 
+      let ballotRequestId = 0;
+
       async function loadBallot(user) {
-        ballotEl.innerHTML = "";
+        const requestId = ++ballotRequestId;
         if (!user) {
+          ballotEl.innerHTML = "";
           logoutBtn.style.display = "none";
           setStatus("Please sign in to view active elections and cast your vote.");
           return;
@@ -83,6 +86,7 @@
           .select("*")
           .eq("is_active", true);
 
+        if (requestId !== ballotRequestId) return;
         if (electionsErr) return setStatus("Error loading elections: " + electionsErr.message);
         if (!elections || elections.length === 0) {
           ballotEl.innerHTML = "<p>No active elections right now.</p>";
@@ -94,7 +98,10 @@
           .select("election_id, candidate_id")
           .eq("voter_id", user.id);
 
+        if (requestId !== ballotRequestId) return;
         const votedMap = new Map((existingVotes || []).map(v => [v.election_id, v.candidate_id]));
+
+        const fragment = document.createDocumentFragment();
 
         for (const election of elections) {
           const { data: candidates, error: candErr } = await sb
@@ -102,8 +109,11 @@
             .select("*")
             .eq("election_id", election.id);
 
+          if (requestId !== ballotRequestId) return;
           if (candErr) {
-            ballotEl.innerHTML += `<p>Error loading candidates: ${candErr.message}</p>`;
+            const errP = document.createElement("p");
+            errP.textContent = `Error loading candidates: ${candErr.message}`;
+            fragment.appendChild(errP);
             continue;
           }
 
@@ -143,16 +153,15 @@
             card.appendChild(row);
           }
 
-          ballotEl.appendChild(card);
+          fragment.appendChild(card);
         }
+
+        ballotEl.innerHTML = "";
+        ballotEl.appendChild(fragment);
       }
 
       sb.auth.onAuthStateChange((_event, session) => {
         loadBallot(session?.user || null);
-      });
-
-      sb.auth.getSession().then(({ data }) => {
-        loadBallot(data.session?.user || null);
       });
     </script>
   </body>

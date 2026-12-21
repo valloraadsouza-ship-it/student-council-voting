@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Student Council Voting</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+      body { font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+      .card { border: 1px solid #d4d4d8; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+      button { padding: 0.5rem 1rem; cursor: pointer; border-radius: 6px; border: 1px solid #27272a; background: #18181b; color: #fff; }
+      button:disabled { opacity: 0.5; cursor: not-allowed; }
+      input { padding: 0.5rem; margin-right: 0.5rem; border-radius: 6px; border: 1px solid #a1a1aa; }
+      .status { margin: 1rem 0; padding: 0.75rem; border-radius: 6px; background: #f4f4f5; }
+    </style>
+  </head>
+  <body>
+    <h1>Student Council Voting</h1>
+
+    <div id="auth-section" class="card">
+      <h2>Student Sign In</h2>
+      <p>Enter your school email to receive a sign-in link or sign in with email &amp; password.</p>
+      <input id="email" type="email" placeholder="student@school.edu" required />
+      <input id="password" type="password" placeholder="Password (optional for magic link)" />
+      <button id="login-btn" type="button">Sign In</button>
+      <button id="magic-link-btn" type="button">Send Magic Link</button>
+      <button id="logout-btn" type="button" style="display:none;">Sign Out</button>
+    </div>
+
+    <div id="status" class="status">Checking session...</div>
+    <div id="ballot-section"></div>
+
+    <script>
+      const SUPABASE_URL = "https://tfwspwncyoikofhtbqsy.supabase.co";
+      const SUPABASE_KEY = "sb_publishable_5UmMuHLTHvCT_ZXqiRr_XA_eh4WfrDK";
+      const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+      const statusEl = document.getElementById("status");
+      const ballotEl = document.getElementById("ballot-section");
+      const loginBtn = document.getElementById("login-btn");
+      const magicBtn = document.getElementById("magic-link-btn");
+      const logoutBtn = document.getElementById("logout-btn");
+
+      function setStatus(msg) {
+        statusEl.textContent = msg;
+      }
+
+      loginBtn.addEventListener("click", async () => {
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+        if (!email || !password) {
+          return setStatus("Enter both email and password, or use Send Magic Link.");
+        }
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) setStatus("Sign-in error: " + error.message);
+      });
+
+      magicBtn.addEventListener("click", async () => {
+        const email = document.getElementById("email").value.trim();
+        if (!email) return setStatus("Enter your email first.");
+        const { error } = await sb.auth.signInWithOtp({ email });
+        if (error) setStatus("Magic link error: " + error.message);
+        else setStatus("Check your email for a sign-in link.");
+      });
+
+      logoutBtn.addEventListener("click", async () => {
+        await sb.auth.signOut();
+      });
+
+      async function loadBallot(user) {
+        ballotEl.innerHTML = "";
+        if (!user) {
+          logoutBtn.style.display = "none";
+          setStatus("Please sign in to view active elections and cast your vote.");
+          return;
+        }
+
+        logoutBtn.style.display = "inline-block";
+        setStatus("Signed in as " + user.email);
+
+        const { data: elections, error: electionsErr } = await sb
+          .from("elections")
+          .select("*")
+          .eq("is_active", true);
+
+        if (electionsErr) return setStatus("Error loading elections: " + electionsErr.message);
+        if (!elections || elections.length === 0) {
+          ballotEl.innerHTML = "<p>No active elections right now.</p>";
+          return;
+        }
+
+        const { data: existingVotes } = await sb
+          .from("votes")
+          .select("election_id, candidate_id")
+          .eq("voter_id", user.id);
+
+        const votedMap = new Map((existingVotes || []).map(v => [v.election_id, v.candidate_id]));
+
+        for (const election of elections) {
+          const { data: candidates, error: candErr } = await sb
+            .from("candidates")
+            .select("*")
+            .eq("election_id", election.id);
+
+          if (candErr) {
+            ballotEl.innerHTML += `<p>Error loading candidates: ${candErr.message}</p>`;
+            continue;
+          }
+
+          const hasVoted = votedMap.has(election.id);
+          const card = document.createElement("div");
+          card.className = "card";
+          card.innerHTML = `
+            <h2>${election.title}</h2>
+            <p>${election.description || ""}</p>
+            <p><strong>Status:</strong> ${hasVoted ? "Vote recorded" : "Open to vote"}</p>
+          `;
+
+          for (const cand of candidates || []) {
+            const row = document.createElement("div");
+            row.style.marginBottom = "0.75rem";
+            const btn = document.createElement("button");
+            btn.textContent = hasVoted ? "Vote Submitted" : `Vote for ${cand.full_name}`;
+            btn.disabled = hasVoted;
+            btn.addEventListener("click", async () => {
+              btn.disabled = true;
+              const { error: voteErr } = await sb.from("votes").insert({
+                election_id: election.id,
+                candidate_id: cand.id,
+                voter_id: user.id
+              });
+              if (voteErr) {
+                setStatus("Could not cast vote: " + voteErr.message);
+                btn.disabled = false;
+              } else {
+                setStatus(`Your vote for ${cand.full_name} has been recorded.`);
+                loadBallot(user);
+              }
+            });
+
+            row.innerHTML = `<strong>${cand.full_name}</strong> (${cand.grade_or_class || ""}) — ${cand.manifesto || ""}<br/>`;
+            row.appendChild(btn);
+            card.appendChild(row);
+          }
+
+          ballotEl.appendChild(card);
+        }
+      }
+
+      sb.auth.onAuthStateChange((_event, session) => {
+        loadBallot(session?.user || null);
+      });
+
+      sb.auth.getSession().then(({ data }) => {
+        loadBallot(data.session?.user || null);
+      });
+    </script>
+  </body>
+</html>

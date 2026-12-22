@@ -12,8 +12,10 @@
     h1, h2, h3 { margin-top: 0; }
     label { display: block; font-size: 0.875rem; font-weight: 600; margin-bottom: 4px; color: #334155; }
     input, textarea, button { font: inherit; padding: 9px 12px; border-radius: 6px; border: 1px solid #cbd5e1; box-sizing: border-box; }
-    input, textarea { width: 100%; }
+    input[type="text"], input[type="email"], input[type="password"], input[type="file"], textarea { width: 100%; }
+    input[type="file"] { background: #fff; padding: 7px 10px; }
     button { cursor: pointer; background: #0f172a; color: #fff; border: none; width: auto; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     button.danger { background: #dc2626; }
     button.secondary { background: #475569; }
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
@@ -29,6 +31,7 @@
     .cand-placeholder { width: 52px; height: 52px; border-radius: 999px; background: #e2e8f0; color: #475569; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; flex-shrink: 0; }
     .badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; margin-left: 6px; }
     .muted { color: #475569; font-size: 0.875rem; margin: 6px 0 0; }
+    .upload-preview { margin-top: 8px; width: 72px; height: 72px; border-radius: 999px; object-fit: cover; border: 1px solid #cbd5e1; display: none; }
   </style>
 </head>
 <body>
@@ -103,8 +106,9 @@
         </div>
 
         <div class="field">
-          <label for="candPhotoUrl">Candidate Photo URL</label>
-          <input id="candPhotoUrl" type="url" placeholder="https://example.com/photo.jpg" />
+          <label for="candPhotoFile">Upload Candidate Photo</label>
+          <input id="candPhotoFile" type="file" accept="image/*" />
+          <img id="photoPreview" class="upload-preview" alt="Selected candidate photo preview" />
         </div>
 
         <div class="field">
@@ -145,6 +149,7 @@
     const SUPABASE_ANON_KEY = "sb_publishable_5UmMuHLTHvCT_ZXqiRr_XA_eh4WfrDK";
     const ELECTION_ID = "440f561c-cb6d-47c1-bd06-545995f385ad";
     const ADMIN_EMAIL = "valloraadsouza@gmail.com";
+    const PHOTO_BUCKET = "candidate-photos";
 
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -152,6 +157,9 @@
     const dashboard = document.getElementById("dashboard");
     const logoutBtn = document.getElementById("logoutBtn");
     const statusMsg = document.getElementById("statusMsg");
+    const photoFileInput = document.getElementById("candPhotoFile");
+    const photoPreview = document.getElementById("photoPreview");
+    const addCandBtn = document.getElementById("addCandBtn");
 
     function showMsg(text) {
       statusMsg.textContent = text;
@@ -174,6 +182,45 @@
         .slice(0, 2)
         .map(part => part[0]?.toUpperCase() || "")
         .join("") || "?";
+    }
+
+    photoFileInput.addEventListener("change", () => {
+      const file = photoFileInput.files?.[0];
+      if (!file) {
+        photoPreview.src = "";
+        photoPreview.style.display = "none";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        photoPreview.src = reader.result;
+        photoPreview.style.display = "block";
+      };
+      reader.readAsDataURL(file);
+    });
+
+    async function uploadCandidatePhoto(file) {
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const uniquePart = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const filePath = `${ELECTION_ID}/${uniquePart}.${ext}`;
+
+      const { error: uploadError } = await sb.storage
+        .from(PHOTO_BUCKET)
+        .upload(filePath, file, {
+          cacheControl: "3600",
+          upsert: false,
+          contentType: file.type || "image/jpeg"
+        });
+
+      if (uploadError) {
+        throw new Error(`Photo upload failed: ${uploadError.message}`);
+      }
+
+      const { data } = sb.storage.from(PHOTO_BUCKET).getPublicUrl(filePath);
+      if (!data?.publicUrl) {
+        throw new Error("Could not retrieve public URL for uploaded photo.");
+      }
+      return data.publicUrl;
     }
 
     async function checkUser() {
@@ -294,36 +341,59 @@
       else { showMsg("Election updated."); loadAll(); }
     };
 
-    document.getElementById("addCandBtn").onclick = async () => {
+    addCandBtn.onclick = async () => {
       const full_name = document.getElementById("candName").value.trim();
       const grade_or_class = document.getElementById("candGrade").value.trim();
       const position = document.getElementById("candPosition").value.trim();
       const slogan = document.getElementById("candSlogan").value.trim();
-      const photo_url = document.getElementById("candPhotoUrl").value.trim();
+      const file = photoFileInput.files?.[0] || null;
       const description = document.getElementById("candDescription").value.trim();
       const goals = document.getElementById("candGoals").value.trim();
       const past_work = document.getElementById("candPastWork").value.trim();
       const manifesto = document.getElementById("candManifesto").value.trim();
 
       if (!full_name) return showMsg("Enter a candidate name.");
-      const { error } = await sb.from("candidates").insert({
-        election_id: ELECTION_ID,
-        full_name,
-        grade_or_class,
-        position,
-        slogan,
-        photo_url,
-        description,
-        goals,
-        past_work,
-        manifesto
-      });
-      if (error) showMsg(error.message);
-      else {
-        ["candName","candGrade","candPosition","candSlogan","candPhotoUrl","candDescription","candGoals","candPastWork","candManifesto"]
-          .forEach(id => document.getElementById(id).value = "");
-        showMsg("Candidate added.");
-        loadAll();
+
+      if (file && file.size > 5 * 1024 * 1024) {
+        return showMsg("Please choose an image smaller than 5 MB.");
+      }
+
+      addCandBtn.disabled = true;
+      try {
+        let photo_url = "";
+        if (file) {
+          showMsg("Uploading candidate photo...");
+          photo_url = await uploadCandidatePhoto(file);
+        }
+
+        const { error } = await sb.from("candidates").insert({
+          election_id: ELECTION_ID,
+          full_name,
+          grade_or_class,
+          position,
+          slogan,
+          photo_url,
+          description,
+          goals,
+          past_work,
+          manifesto
+        });
+
+        if (error) {
+          showMsg(error.message);
+        } else {
+          ["candName","candGrade","candPosition","candSlogan","candDescription","candGoals","candPastWork","candManifesto"]
+            .forEach(id => document.getElementById(id).value = "");
+          photoFileInput.value = "";
+          photoPreview.src = "";
+          photoPreview.style.display = "none";
+          showMsg("Candidate added.");
+          await loadAll();
+        }
+      } catch (err) {
+        showMsg(err.message || "Error adding candidate.");
+      } finally {
+        addCandBtn.disabled = false;
       }
     };
 

@@ -1,168 +1,575 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Student Council Voting</title>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <style>
-      body { font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
-      .card { border: 1px solid #d4d4d8; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
-      button { padding: 0.5rem 1rem; cursor: pointer; border-radius: 6px; border: 1px solid #27272a; background: #18181b; color: #fff; }
-      button:disabled { opacity: 0.5; cursor: not-allowed; }
-      input { padding: 0.5rem; margin-right: 0.5rem; border-radius: 6px; border: 1px solid #a1a1aa; }
-      .status { margin: 1rem 0; padding: 0.75rem; border-radius: 6px; background: #f4f4f5; }
-    </style>
-  </head>
-  <body>
-    <h1>Student Council Voting</h1>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Council Voting System — Voter Portal</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --card: #ffffff;
+      --success: #16a34a;
+      --success-bg: #f0fdf4;
+      --success-border: #bbf7d0;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+      --radius: 14px;
+    }
 
-    <div id="auth-section" class="card">
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      line-height: 1.55;
+    }
+
+    .container {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 700;
+    }
+
+    .nav-link {
+      text-decoration: none;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+
+    .nav-link:hover {
+      color: var(--primary);
+      border-color: #bfdbfe;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    h2 { margin: 0 0 8px; font-size: 1.15rem; font-weight: 700; }
+    .muted { color: var(--muted); margin: 0; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      font: inherit;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+      align-items: center;
+    }
+
+    button {
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: none;
+      font: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-vote { width: 100%; margin-top: 14px; background: var(--primary); color: #fff; }
+    .btn-vote:hover:not(:disabled) { background: var(--primary-hover); }
+
+    .msg {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #bfdbfe;
+      font-size: 0.92rem;
+    }
+
+    .msg.success {
+      background: var(--success-bg);
+      color: #166534;
+      border-color: var(--success-border);
+    }
+
+    .msg.error {
+      background: var(--danger-bg);
+      color: #991b1b;
+      border-color: var(--danger-border);
+    }
+
+    .candidates-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 18px;
+      margin-top: 14px;
+    }
+
+    .candidate-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      background: #ffffff;
+      box-shadow: var(--shadow);
+    }
+
+    .candidate-top {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .candidate-photo {
+      width: 68px;
+      height: 68px;
+      border-radius: 999px;
+      object-fit: cover;
+      border: 2px solid #dbeafe;
+      background: #e2e8f0;
+      flex-shrink: 0;
+    }
+
+    .candidate-initials {
+      width: 68px;
+      height: 68px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: var(--primary);
+      border: 2px solid #bfdbfe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.25rem;
+      flex-shrink: 0;
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .tag {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: var(--primary);
+    }
+
+    .tag.position {
+      background: #ecfdf5;
+      color: #15803d;
+    }
+
+    .candidate-name {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .slogan {
+      margin: 0 0 10px;
+      font-style: italic;
+      color: #334155;
+      font-size: 0.92rem;
+    }
+
+    .detail-block {
+      margin-top: 8px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      white-space: pre-line;
+    }
+
+    .detail-block strong {
+      color: var(--text);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <h1 class="brand-title">Student Council Voting System</h1>
+      <a class="nav-link" href="admin.html">Admin Dashboard</a>
+    </header>
+
+    <section class="card">
       <h2>Student Sign In</h2>
-      <p>Enter your school email to receive a sign-in link or sign in with email &amp; password.</p>
-      <input id="email" type="email" placeholder="student@school.edu" required />
-      <input id="password" type="password" placeholder="Password (optional for magic link)" />
-      <button id="login-btn" type="button">Sign In</button>
-      <button id="magic-link-btn" type="button">Send Magic Link</button>
-      <button id="logout-btn" type="button" style="display:none;">Sign Out</button>
-    </div>
+      <div id="signedOutBox">
+        <div class="grid-2">
+          <div>
+            <label for="studentEmail">School Email</label>
+            <input id="studentEmail" type="email" placeholder="student@school.edu" />
+          </div>
+          <div>
+            <label for="studentPassword">Password</label>
+            <input id="studentPassword" type="password" placeholder="Password (optional for magic link)" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="signInBtn" class="btn-primary" type="button">Sign In</button>
+          <button id="magicLinkBtn" class="btn-secondary" type="button">Send Magic Link</button>
+        </div>
+      </div>
 
-    <div id="status" class="status">Checking session...</div>
-    <div id="ballot-section"></div>
+      <div id="signedInBox" class="btn-row hidden" style="justify-content: space-between; margin-top: 0;">
+        <span>Signed in as <strong id="signedInEmail"></strong></span>
+        <button id="signOutBtn" class="btn-secondary" type="button">Sign Out</button>
+      </div>
 
-    <script>
-      const SUPABASE_URL = "https://tfwspwncyoikofhtbqsy.supabase.co";
-      const SUPABASE_KEY = "sb_publishable_5UmMuHLTHvCT_ZXqiRr_XA_eh4WfrDK";
-      const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      <div id="authMsg" class="msg hidden"></div>
+    </section>
 
-      const statusEl = document.getElementById("status");
-      const ballotEl = document.getElementById("ballot-section");
-      const loginBtn = document.getElementById("login-btn");
-      const magicBtn = document.getElementById("magic-link-btn");
-      const logoutBtn = document.getElementById("logout-btn");
+    <section class="card">
+      <h2 id="electionTitle">Loading Election...</h2>
+      <p id="electionDesc" class="muted"></p>
+      <p id="electionStatus" style="margin-top: 10px; font-weight: 700;"></p>
+      <div id="voteBanner" class="msg success hidden"></div>
+    </section>
 
-      function setStatus(msg) {
-        statusEl.textContent = msg;
+    <section class="card">
+      <h2>Candidates</h2>
+      <div id="candidatesList"></div>
+    </section>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://tfwspwncyoikofhtbqsy.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_5UmMuHLTHvCT_ZXqiRr_XA_eh4WfrDK";
+    const ELECTION_ID = "440f561c-cb6d-47c1-bd06-545995f385ad";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentUser = null;
+    let electionData = null;
+    let candidatesData = [];
+    let existingVote = null;
+    let isSubmitting = false;
+
+    const els = {
+      signedOutBox: document.getElementById("signedOutBox"),
+      signedInBox: document.getElementById("signedInBox"),
+      signedInEmail: document.getElementById("signedInEmail"),
+      studentEmail: document.getElementById("studentEmail"),
+      studentPassword: document.getElementById("studentPassword"),
+      signInBtn: document.getElementById("signInBtn"),
+      magicLinkBtn: document.getElementById("magicLinkBtn"),
+      signOutBtn: document.getElementById("signOutBtn"),
+      authMsg: document.getElementById("authMsg"),
+      electionTitle: document.getElementById("electionTitle"),
+      electionDesc: document.getElementById("electionDesc"),
+      electionStatus: document.getElementById("electionStatus"),
+      voteBanner: document.getElementById("voteBanner"),
+      candidatesList: document.getElementById("candidatesList")
+    };
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getInitials(name) {
+      return (name || "?")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map(part => part[0]?.toUpperCase() || "")
+        .join("") || "?";
+    }
+
+    function showAuthMsg(text, kind = "") {
+      if (!text) {
+        els.authMsg.className = "msg hidden";
+        els.authMsg.textContent = "";
+        return;
+      }
+      els.authMsg.className = `msg ${kind}`.trim();
+      els.authMsg.textContent = text;
+    }
+
+    function renderAuth() {
+      if (currentUser) {
+        els.signedOutBox.classList.add("hidden");
+        els.signedInBox.classList.remove("hidden");
+        els.signedInEmail.textContent = currentUser.email || "Student";
+      } else {
+        els.signedOutBox.classList.remove("hidden");
+        els.signedInBox.classList.add("hidden");
+        els.signedInEmail.textContent = "";
+      }
+    }
+
+    function renderElection() {
+      if (!electionData) {
+        els.electionTitle.textContent = "Election Not Found";
+        els.electionDesc.textContent = "";
+        els.electionStatus.textContent = "Status: Unavailable";
+        return;
+      }
+      els.electionTitle.textContent = electionData.title || "Student Council Election";
+      els.electionDesc.textContent = electionData.description || "";
+
+      const statusParts = [electionData.is_active ? "Open to Vote" : "Election Closed"];
+      if (existingVote) statusParts.push("Vote Recorded");
+      els.electionStatus.textContent = `Status: ${statusParts.join(" • ")}`;
+
+      if (existingVote) {
+        const chosen = candidatesData.find(c => c.id === existingVote.candidate_id);
+        els.voteBanner.classList.remove("hidden");
+        els.voteBanner.textContent = chosen
+          ? `Vote Submitted — your vote for ${chosen.full_name} has been recorded.`
+          : "Vote Submitted — your vote has been recorded.";
+      } else {
+        els.voteBanner.classList.add("hidden");
+      }
+    }
+
+    function renderCandidates() {
+      if (!candidatesData.length) {
+        els.candidatesList.innerHTML = `<p class="muted">No candidates listed yet.</p>`;
+        return;
       }
 
-      loginBtn.addEventListener("click", async () => {
-        const email = document.getElementById("email").value.trim();
-        const password = document.getElementById("password").value;
-        if (!email || !password) {
-          return setStatus("Enter both email and password, or use Send Magic Link.");
-        }
-        const { error } = await sb.auth.signInWithPassword({ email, password });
-        if (error) setStatus("Sign-in error: " + error.message);
-      });
+      const canVote = Boolean(currentUser && electionData && electionData.is_active && !existingVote && !isSubmitting);
 
-      magicBtn.addEventListener("click", async () => {
-        const email = document.getElementById("email").value.trim();
-        if (!email) return setStatus("Enter your email first.");
-        const { error } = await sb.auth.signInWithOtp({ email });
-        if (error) setStatus("Magic link error: " + error.message);
-        else setStatus("Check your email for a sign-in link.");
-      });
+      els.candidatesList.innerHTML = `<div class="candidates-grid">${
+        candidatesData.map(c => {
+          const isChosen = existingVote && existingVote.candidate_id === c.id;
+          const safePhoto = c.photo_url && /^https?:\/\//i.test(c.photo_url.trim()) ? c.photo_url.trim() : "";
+          const photoHtml = safePhoto
+            ? `<img class="candidate-photo" src="${escapeHtml(safePhoto)}" alt="${escapeHtml(c.full_name)}" />`
+            : `<div class="candidate-initials">${escapeHtml(getInitials(c.full_name))}</div>`;
 
-      logoutBtn.addEventListener("click", async () => {
-        await sb.auth.signOut();
-      });
-
-      let ballotRequestId = 0;
-
-      async function loadBallot(user) {
-        const requestId = ++ballotRequestId;
-        if (!user) {
-          ballotEl.innerHTML = "";
-          logoutBtn.style.display = "none";
-          setStatus("Please sign in to view active elections and cast your vote.");
-          return;
-        }
-
-        logoutBtn.style.display = "inline-block";
-        setStatus("Signed in as " + user.email);
-
-        const { data: elections, error: electionsErr } = await sb
-          .from("elections")
-          .select("*")
-          .eq("is_active", true);
-
-        if (requestId !== ballotRequestId) return;
-        if (electionsErr) return setStatus("Error loading elections: " + electionsErr.message);
-        if (!elections || elections.length === 0) {
-          ballotEl.innerHTML = "<p>No active elections right now.</p>";
-          return;
-        }
-
-        const { data: existingVotes } = await sb
-          .from("votes")
-          .select("election_id, candidate_id")
-          .eq("voter_id", user.id);
-
-        if (requestId !== ballotRequestId) return;
-        const votedMap = new Map((existingVotes || []).map(v => [v.election_id, v.candidate_id]));
-
-        const fragment = document.createDocumentFragment();
-
-        for (const election of elections) {
-          const { data: candidates, error: candErr } = await sb
-            .from("candidates")
-            .select("*")
-            .eq("election_id", election.id);
-
-          if (requestId !== ballotRequestId) return;
-          if (candErr) {
-            const errP = document.createElement("p");
-            errP.textContent = `Error loading candidates: ${candErr.message}`;
-            fragment.appendChild(errP);
-            continue;
+          let btnText = `Vote for ${c.full_name}`;
+          if (existingVote) {
+            btnText = isChosen ? "Vote Submitted" : "Voting Locked";
+          } else if (!electionData?.is_active) {
+            btnText = "Election Closed";
+          } else if (!currentUser) {
+            btnText = "Sign In to Vote";
           }
 
-          const hasVoted = votedMap.has(election.id);
-          const card = document.createElement("div");
-          card.className = "card";
-          card.innerHTML = `
-            <h2>${election.title}</h2>
-            <p>${election.description || ""}</p>
-            <p><strong>Status:</strong> ${hasVoted ? "Vote recorded" : "Open to vote"}</p>
+          return `
+            <article class="candidate-card">
+              <div>
+                <div class="candidate-top">
+                  ${photoHtml}
+                  <div>
+                    <div class="tags">
+                      ${c.position ? `<span class="tag position">${escapeHtml(c.position)}</span>` : ""}
+                      ${c.grade_or_class ? `<span class="tag">${escapeHtml(c.grade_or_class)}</span>` : ""}
+                    </div>
+                    <h3 class="candidate-name">${escapeHtml(c.full_name)}</h3>
+                  </div>
+                </div>
+
+                ${c.slogan ? `<p class="slogan">"${escapeHtml(c.slogan)}"</p>` : ""}
+                ${c.description ? `<div class="detail-block"><strong>Description:</strong> ${escapeHtml(c.description)}</div>` : ""}
+                ${c.goals ? `<div class="detail-block"><strong>Goals:</strong> ${escapeHtml(c.goals)}</div>` : ""}
+                ${c.past_work ? `<div class="detail-block"><strong>Past Work:</strong> ${escapeHtml(c.past_work)}</div>` : ""}
+                ${c.manifesto ? `<div class="detail-block"><strong>Manifesto:</strong> ${escapeHtml(c.manifesto)}</div>` : ""}
+              </div>
+
+              <button
+                type="button"
+                class="btn-vote"
+                data-id="${escapeHtml(c.id)}"
+                data-name="${escapeHtml(c.full_name)}"
+                ${canVote ? "" : "disabled"}
+              >
+                ${escapeHtml(btnText)}
+              </button>
+            </article>
           `;
+        }).join("")
+      }</div>`;
 
-          for (const cand of candidates || []) {
-            const row = document.createElement("div");
-            row.style.marginBottom = "0.75rem";
-            const btn = document.createElement("button");
-            btn.textContent = hasVoted ? "Vote Submitted" : `Vote for ${cand.full_name}`;
-            btn.disabled = hasVoted;
-            btn.addEventListener("click", async () => {
-              btn.disabled = true;
-              const { error: voteErr } = await sb.from("votes").insert({
-                election_id: election.id,
-                candidate_id: cand.id,
-                voter_id: user.id
-              });
-              if (voteErr) {
-                setStatus("Could not cast vote: " + voteErr.message);
-                btn.disabled = false;
-              } else {
-                setStatus(`Your vote for ${cand.full_name} has been recorded.`);
-                loadBallot(user);
-              }
-            });
+      els.candidatesList.querySelectorAll("button[data-id]").forEach(btn => {
+        btn.addEventListener("click", () => castVote(btn.dataset.id, btn.dataset.name));
+      });
+    }
 
-            row.innerHTML = `<strong>${cand.full_name}</strong> (${cand.grade_or_class || ""}) — ${cand.manifesto || ""}<br/>`;
-            row.appendChild(btn);
-            card.appendChild(row);
-          }
+    async function loadUserVote() {
+      existingVote = null;
+      if (!currentUser) return;
+      const { data } = await sb
+        .from("votes")
+        .select("*")
+        .eq("election_id", ELECTION_ID)
+        .eq("user_id", currentUser.id)
+        .maybeSingle();
+      existingVote = data || null;
+    }
 
-          fragment.appendChild(card);
+    async function loadData() {
+      const [eRes, cRes] = await Promise.all([
+        sb.from("elections").select("*").eq("id", ELECTION_ID).maybeSingle(),
+        sb.from("candidates").select("*").eq("election_id", ELECTION_ID).order("full_name", { ascending: true })
+      ]);
+      electionData = eRes.data || null;
+      candidatesData = cRes.data || [];
+      await loadUserVote();
+      renderElection();
+      renderCandidates();
+    }
+
+    async function castVote(candidateId, candidateName) {
+      if (!currentUser || !electionData?.is_active || existingVote || isSubmitting) return;
+      isSubmitting = true;
+      renderCandidates();
+
+      const { data, error } = await sb
+        .from("votes")
+        .insert({
+          election_id: ELECTION_ID,
+          candidate_id: candidateId,
+          user_id: currentUser.id
+        })
+        .select("*")
+        .single();
+
+      isSubmitting = false;
+
+      if (error) {
+        if (error.code === "23505") {
+          await loadUserVote();
+          showAuthMsg("You have already voted in this election.", "error");
+        } else {
+          showAuthMsg(error.message, "error");
         }
-
-        ballotEl.innerHTML = "";
-        ballotEl.appendChild(fragment);
+        renderElection();
+        renderCandidates();
+        return;
       }
 
-      sb.auth.onAuthStateChange((_event, session) => {
-        loadBallot(session?.user || null);
+      existingVote = data;
+      showAuthMsg(`Vote submitted for ${candidateName}.`, "success");
+      renderElection();
+      renderCandidates();
+    }
+
+    els.signInBtn.addEventListener("click", async () => {
+      const email = els.studentEmail.value.trim();
+      const password = els.studentPassword.value;
+      if (!email || !password) return showAuthMsg("Enter your school email and password.", "error");
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) return showAuthMsg(error.message, "error");
+      currentUser = data.user || null;
+      renderAuth();
+      await loadData();
+      showAuthMsg(`Signed in as ${currentUser?.email || email}.`, "success");
+    });
+
+    els.magicLinkBtn.addEventListener("click", async () => {
+      const email = els.studentEmail.value.trim();
+      if (!email) return showAuthMsg("Enter your school email to receive a magic link.", "error");
+      const { error } = await sb.auth.signInWithOtp({
+        email,
+        options: { emailRedirectTo: window.location.href }
       });
-    </script>
-  </body>
+      if (error) return showAuthMsg(error.message, "error");
+      showAuthMsg(`Magic link sent to ${email}. Check your inbox.`, "success");
+    });
+
+    els.signOutBtn.addEventListener("click", async () => {
+      await sb.auth.signOut();
+      currentUser = null;
+      existingVote = null;
+      renderAuth();
+      renderElection();
+      renderCandidates();
+      showAuthMsg("Signed out.");
+    });
+
+    sb.auth.onAuthStateChange(async (_event, session) => {
+      currentUser = session?.user || null;
+      renderAuth();
+      await loadData();
+    });
+
+    (async () => {
+      const { data: { session } } = await sb.auth.getSession();
+      currentUser = session?.user || null;
+      renderAuth();
+      await loadData();
+    })();
+  </script>
+</body>
 </html>

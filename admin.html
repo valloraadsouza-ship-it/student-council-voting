@@ -7,35 +7,49 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body { font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 24px; }
-    .container { max-width: 820px; margin: 0 auto; }
+    .container { max-width: 860px; margin: 0 auto; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin-bottom: 18px; }
-    h1, h2 { margin-top: 0; }
-    input, textarea, button { font: inherit; padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; }
-    button { cursor: pointer; background: #0f172a; color: #fff; border: none; }
+    h1, h2, h3 { margin-top: 0; }
+    label { display: block; font-size: 0.875rem; font-weight: 600; margin-bottom: 4px; color: #334155; }
+    input, textarea, button { font: inherit; padding: 9px 12px; border-radius: 6px; border: 1px solid #cbd5e1; box-sizing: border-box; }
+    input, textarea { width: 100%; }
+    button { cursor: pointer; background: #0f172a; color: #fff; border: none; width: auto; }
     button.danger { background: #dc2626; }
     button.secondary { background: #475569; }
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .field { margin-bottom: 12px; }
+    @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; }
     .msg { padding: 10px; border-radius: 6px; background: #eff6ff; margin-top: 10px; }
+    .cand-item { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 10px; background: #f8fafc; }
+    .badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; margin-left: 6px; }
+    .muted { color: #475569; font-size: 0.875rem; margin: 4px 0 0; }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="card">
       <div class="row" style="justify-content: space-between;">
-        <h1>Election Admin Dashboard</h1>
-        <div>
+        <h1 style="margin:0;">Election Admin Dashboard</h1>
+        <div class="row" style="margin:0;">
           <a href="index.html" style="margin-right: 12px;">Voting Page</a>
           <button id="logoutBtn" class="secondary" style="display:none;">Sign Out</button>
         </div>
       </div>
-      <div id="authBox">
-        <div class="row">
-          <input id="emailInput" type="email" placeholder="valloraadsouza@gmail.com" />
-          <input id="passwordInput" type="password" placeholder="Password" />
-          <button id="loginBtn">Sign In</button>
+      <div id="authBox" style="margin-top:12px;">
+        <div class="grid-2">
+          <div>
+            <label for="emailInput">Admin Email</label>
+            <input id="emailInput" type="email" placeholder="valloraadsouza@gmail.com" />
+          </div>
+          <div>
+            <label for="passwordInput">Password</label>
+            <input id="passwordInput" type="password" placeholder="Password" />
+          </div>
         </div>
+        <button id="loginBtn">Sign In</button>
       </div>
       <div id="statusMsg" class="msg" style="display:none;"></div>
     </div>
@@ -54,7 +68,7 @@
         </div>
         <table>
           <thead>
-            <tr><th>Candidate</th><th>Grade/Class</th><th>Votes</th></tr>
+            <tr><th>Candidate</th><th>Position</th><th>Grade/Class</th><th>Votes</th></tr>
           </thead>
           <tbody id="tallyBody"></tbody>
         </table>
@@ -62,16 +76,52 @@
 
       <div class="card">
         <h2>Add Candidate</h2>
-        <div class="row">
-          <input id="candName" type="text" placeholder="Full Name" />
-          <input id="candGrade" type="text" placeholder="Grade / Class" />
+
+        <div class="grid-2">
+          <div>
+            <label for="candName">Full Name *</label>
+            <input id="candName" type="text" placeholder="e.g. Maya Lin" />
+          </div>
+          <div>
+            <label for="candGrade">Grade / Class *</label>
+            <input id="candGrade" type="text" placeholder="e.g. Grade 11 / 8C" />
+          </div>
         </div>
-        <div class="row">
-          <textarea id="candManifesto" rows="2" style="width:100%;" placeholder="Manifesto"></textarea>
+
+        <div class="grid-2">
+          <div>
+            <label for="candPosition">Position *</label>
+            <input id="candPosition" type="text" placeholder="e.g. Eco Warrior, Head Girl, Sports Captain" />
+          </div>
+          <div>
+            <label for="candSlogan">Campaign Slogan</label>
+            <input id="candSlogan" type="text" placeholder="e.g. Green Today, Bright Tomorrow!" />
+          </div>
         </div>
+
+        <div class="field">
+          <label for="candDescription">Candidate Description / Bio</label>
+          <textarea id="candDescription" rows="2" placeholder="A short intro about the candidate and why they are running"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="candGoals">Goals (what they plan to achieve)</label>
+          <textarea id="candGoals" rows="3" placeholder="List their main goals or promises for this role"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="candPastWork">Work Done in the Past</label>
+          <textarea id="candPastWork" rows="3" placeholder="Clubs, volunteering, leadership roles, or past projects"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="candManifesto">Manifesto (optional full pitch)</label>
+          <textarea id="candManifesto" rows="2" placeholder="Additional manifesto details if needed"></textarea>
+        </div>
+
         <button id="addCandBtn">Add Candidate</button>
 
-        <h3 style="margin-top:20px;">Current Candidates</h3>
+        <h3 style="margin-top:24px;">Current Candidates</h3>
         <div id="candList"></div>
       </div>
 
@@ -159,13 +209,17 @@
 
       (candidates || []).forEach(c => {
         const tr = document.createElement("tr");
-        tr.innerHTML = `<td>${c.full_name}</td><td>${c.grade_or_class || ""}</td><td>${counts[c.id] || 0}</td>`;
+        tr.innerHTML = `<td>${c.full_name}</td><td>${c.position || "—"}</td><td>${c.grade_or_class || ""}</td><td>${counts[c.id] || 0}</td>`;
         tallyBody.appendChild(tr);
 
         const div = document.createElement("div");
-        div.className = "row";
-        div.style.justifyContent = "space-between";
-        div.innerHTML = `<span><strong>${c.full_name}</strong> (${c.grade_or_class || ""})</span>`;
+        div.className = "cand-item";
+        const topRow = document.createElement("div");
+        topRow.className = "row";
+        topRow.style.justifyContent = "space-between";
+        topRow.style.marginBottom = "4px";
+        topRow.innerHTML = `<span><strong>${c.full_name}</strong> (${c.grade_or_class || ""})${c.position ? `<span class="badge">${c.position}</span>` : ""}</span>`;
+
         const delBtn = document.createElement("button");
         delBtn.textContent = "Delete";
         delBtn.className = "danger";
@@ -175,7 +229,23 @@
           if (error) showMsg(error.message);
           else { showMsg("Candidate deleted."); loadAll(); }
         };
-        div.appendChild(delBtn);
+        topRow.appendChild(delBtn);
+        div.appendChild(topRow);
+
+        if (c.slogan) div.innerHTML += `<p class="muted"><em>"${c.slogan}"</em></p>`;
+        if (c.description) div.innerHTML += `<p class="muted"><strong>Description:</strong> ${c.description}</p>`;
+        if (c.goals) div.innerHTML += `<p class="muted"><strong>Goals:</strong> ${c.goals}</p>`;
+        if (c.past_work) div.innerHTML += `<p class="muted"><strong>Past Work:</strong> ${c.past_work}</p>`;
+        if (c.manifesto) div.innerHTML += `<p class="muted"><strong>Manifesto:</strong> ${c.manifesto}</p>`;
+
+        // Re-attach delete button handler since innerHTML above resets DOM nodes
+        div.querySelector("button.danger").onclick = async () => {
+          if (!confirm("Delete " + c.full_name + "?")) return;
+          const { error } = await sb.from("candidates").delete().eq("id", c.id);
+          if (error) showMsg(error.message);
+          else { showMsg("Candidate deleted."); loadAll(); }
+        };
+
         candList.appendChild(div);
       });
     }
@@ -203,19 +273,29 @@
     document.getElementById("addCandBtn").onclick = async () => {
       const full_name = document.getElementById("candName").value.trim();
       const grade_or_class = document.getElementById("candGrade").value.trim();
+      const position = document.getElementById("candPosition").value.trim();
+      const slogan = document.getElementById("candSlogan").value.trim();
+      const description = document.getElementById("candDescription").value.trim();
+      const goals = document.getElementById("candGoals").value.trim();
+      const past_work = document.getElementById("candPastWork").value.trim();
       const manifesto = document.getElementById("candManifesto").value.trim();
+
       if (!full_name) return showMsg("Enter a candidate name.");
       const { error } = await sb.from("candidates").insert({
         election_id: ELECTION_ID,
         full_name,
         grade_or_class,
+        position,
+        slogan,
+        description,
+        goals,
+        past_work,
         manifesto
       });
       if (error) showMsg(error.message);
       else {
-        document.getElementById("candName").value = "";
-        document.getElementById("candGrade").value = "";
-        document.getElementById("candManifesto").value = "";
+        ["candName","candGrade","candPosition","candSlogan","candDescription","candGoals","candPastWork","candManifesto"]
+          .forEach(id => document.getElementById(id).value = "");
         showMsg("Candidate added.");
         loadAll();
       }

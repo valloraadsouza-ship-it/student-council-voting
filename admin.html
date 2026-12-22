@@ -24,8 +24,11 @@
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; }
     .msg { padding: 10px; border-radius: 6px; background: #eff6ff; margin-top: 10px; }
     .cand-item { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 10px; background: #f8fafc; }
+    .cand-header { display: flex; gap: 12px; align-items: center; }
+    .cand-avatar { width: 52px; height: 52px; border-radius: 999px; object-fit: cover; border: 1px solid #cbd5e1; background: #e2e8f0; flex-shrink: 0; }
+    .cand-placeholder { width: 52px; height: 52px; border-radius: 999px; background: #e2e8f0; color: #475569; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; flex-shrink: 0; }
     .badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; margin-left: 6px; }
-    .muted { color: #475569; font-size: 0.875rem; margin: 4px 0 0; }
+    .muted { color: #475569; font-size: 0.875rem; margin: 6px 0 0; }
   </style>
 </head>
 <body>
@@ -100,6 +103,11 @@
         </div>
 
         <div class="field">
+          <label for="candPhotoUrl">Candidate Photo URL</label>
+          <input id="candPhotoUrl" type="url" placeholder="https://example.com/photo.jpg" />
+        </div>
+
+        <div class="field">
           <label for="candDescription">Candidate Description / Bio</label>
           <textarea id="candDescription" rows="2" placeholder="A short intro about the candidate and why they are running"></textarea>
         </div>
@@ -148,6 +156,24 @@
     function showMsg(text) {
       statusMsg.textContent = text;
       statusMsg.style.display = "block";
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getInitials(name) {
+      return (name || "?")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map(part => part[0]?.toUpperCase() || "")
+        .join("") || "?";
     }
 
     async function checkUser() {
@@ -209,37 +235,35 @@
 
       (candidates || []).forEach(c => {
         const tr = document.createElement("tr");
-        tr.innerHTML = `<td>${c.full_name}</td><td>${c.position || "—"}</td><td>${c.grade_or_class || ""}</td><td>${counts[c.id] || 0}</td>`;
+        tr.innerHTML = `<td>${escapeHtml(c.full_name)}</td><td>${escapeHtml(c.position || "—")}</td><td>${escapeHtml(c.grade_or_class || "")}</td><td>${counts[c.id] || 0}</td>`;
         tallyBody.appendChild(tr);
+
+        const safePhoto = c.photo_url && /^https?:\/\//i.test(c.photo_url.trim()) ? c.photo_url.trim() : "";
+        const avatarHtml = safePhoto
+          ? `<img class="cand-avatar" src="${escapeHtml(safePhoto)}" alt="${escapeHtml(c.full_name)}" />`
+          : `<div class="cand-placeholder">${escapeHtml(getInitials(c.full_name))}</div>`;
 
         const div = document.createElement("div");
         div.className = "cand-item";
-        const topRow = document.createElement("div");
-        topRow.className = "row";
-        topRow.style.justifyContent = "space-between";
-        topRow.style.marginBottom = "4px";
-        topRow.innerHTML = `<span><strong>${c.full_name}</strong> (${c.grade_or_class || ""})${c.position ? `<span class="badge">${c.position}</span>` : ""}</span>`;
+        div.innerHTML = `
+          <div class="row" style="justify-content: space-between; margin-bottom: 4px;">
+            <div class="cand-header">
+              ${avatarHtml}
+              <div>
+                <strong>${escapeHtml(c.full_name)}</strong> (${escapeHtml(c.grade_or_class || "")})
+                ${c.position ? `<span class="badge">${escapeHtml(c.position)}</span>` : ""}
+              </div>
+            </div>
+            <button type="button" class="danger del-cand-btn">Delete</button>
+          </div>
+          ${c.slogan ? `<p class="muted"><em>"${escapeHtml(c.slogan)}"</em></p>` : ""}
+          ${c.description ? `<p class="muted"><strong>Description:</strong> ${escapeHtml(c.description)}</p>` : ""}
+          ${c.goals ? `<p class="muted"><strong>Goals:</strong> ${escapeHtml(c.goals)}</p>` : ""}
+          ${c.past_work ? `<p class="muted"><strong>Past Work:</strong> ${escapeHtml(c.past_work)}</p>` : ""}
+          ${c.manifesto ? `<p class="muted"><strong>Manifesto:</strong> ${escapeHtml(c.manifesto)}</p>` : ""}
+        `;
 
-        const delBtn = document.createElement("button");
-        delBtn.textContent = "Delete";
-        delBtn.className = "danger";
-        delBtn.onclick = async () => {
-          if (!confirm("Delete " + c.full_name + "?")) return;
-          const { error } = await sb.from("candidates").delete().eq("id", c.id);
-          if (error) showMsg(error.message);
-          else { showMsg("Candidate deleted."); loadAll(); }
-        };
-        topRow.appendChild(delBtn);
-        div.appendChild(topRow);
-
-        if (c.slogan) div.innerHTML += `<p class="muted"><em>"${c.slogan}"</em></p>`;
-        if (c.description) div.innerHTML += `<p class="muted"><strong>Description:</strong> ${c.description}</p>`;
-        if (c.goals) div.innerHTML += `<p class="muted"><strong>Goals:</strong> ${c.goals}</p>`;
-        if (c.past_work) div.innerHTML += `<p class="muted"><strong>Past Work:</strong> ${c.past_work}</p>`;
-        if (c.manifesto) div.innerHTML += `<p class="muted"><strong>Manifesto:</strong> ${c.manifesto}</p>`;
-
-        // Re-attach delete button handler since innerHTML above resets DOM nodes
-        div.querySelector("button.danger").onclick = async () => {
+        div.querySelector(".del-cand-btn").onclick = async () => {
           if (!confirm("Delete " + c.full_name + "?")) return;
           const { error } = await sb.from("candidates").delete().eq("id", c.id);
           if (error) showMsg(error.message);
@@ -275,6 +299,7 @@
       const grade_or_class = document.getElementById("candGrade").value.trim();
       const position = document.getElementById("candPosition").value.trim();
       const slogan = document.getElementById("candSlogan").value.trim();
+      const photo_url = document.getElementById("candPhotoUrl").value.trim();
       const description = document.getElementById("candDescription").value.trim();
       const goals = document.getElementById("candGoals").value.trim();
       const past_work = document.getElementById("candPastWork").value.trim();
@@ -287,6 +312,7 @@
         grade_or_class,
         position,
         slogan,
+        photo_url,
         description,
         goals,
         past_work,
@@ -294,7 +320,7 @@
       });
       if (error) showMsg(error.message);
       else {
-        ["candName","candGrade","candPosition","candSlogan","candDescription","candGoals","candPastWork","candManifesto"]
+        ["candName","candGrade","candPosition","candSlogan","candPhotoUrl","candDescription","candGoals","candPastWork","candManifesto"]
           .forEach(id => document.getElementById(id).value = "");
         showMsg("Candidate added.");
         loadAll();

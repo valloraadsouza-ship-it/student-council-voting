@@ -6,56 +6,295 @@
   <title>Admin Dashboard — Student Council Voting</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body { font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 24px; }
-    .container { max-width: 860px; margin: 0 auto; }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin-bottom: 18px; }
-    h1, h2, h3 { margin-top: 0; }
-    label { display: block; font-size: 0.875rem; font-weight: 600; margin-bottom: 4px; color: #334155; }
-    input, textarea, button { font: inherit; padding: 9px 12px; border-radius: 6px; border: 1px solid #cbd5e1; box-sizing: border-box; }
-    input[type="text"], input[type="email"], input[type="password"], input[type="file"], textarea { width: 100%; }
-    input[type="file"] { background: #fff; padding: 7px 10px; }
-    button { cursor: pointer; background: #0f172a; color: #fff; border: none; width: auto; }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    button.danger { background: #dc2626; }
-    button.secondary { background: #475569; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    :root {
+      --bg: #f8fafc;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --card: #ffffff;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      line-height: 1.55;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 24px 16px 64px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+
+    h1 { margin: 0; font-size: clamp(1.25rem, 4.5vw, 1.5rem); }
+    h2 { margin: 0 0 8px; font-size: 1.15rem; }
+    h3 { margin: 22px 0 12px; font-size: 1rem; }
+
+    label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: #334155;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="password"],
+    input[type="file"],
+    textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      font: inherit;
+      font-size: 1rem;
+      background: #fff;
+    }
+
+    textarea {
+      min-height: 84px;
+      resize: vertical;
+    }
+
+    input[type="file"] {
+      padding: 8px 10px;
+      font-size: 0.92rem;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: none;
+      font: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+    }
+
+    button:hover:not(:disabled) { background: var(--primary-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.danger { background: var(--danger); }
+    button.danger:hover:not(:disabled) { background: var(--danger-hover); }
+    button.secondary { background: #475569; color: #fff; }
+    button.secondary:hover:not(:disabled) { background: #334155; }
+
+    .topbar-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .topbar-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--muted);
+      background: #f8fafc;
+      border: 1px solid var(--border);
+    }
+
+    .nav-link:hover {
+      color: var(--primary);
+      border-color: #bfdbfe;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
     .field { margin-bottom: 12px; }
-    @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; }
-    .msg { padding: 10px; border-radius: 6px; background: #eff6ff; margin-top: 10px; }
-    .cand-item { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 10px; background: #f8fafc; }
-    .cand-header { display: flex; gap: 12px; align-items: center; }
-    .cand-avatar { width: 52px; height: 52px; border-radius: 999px; object-fit: cover; border: 1px solid #cbd5e1; background: #e2e8f0; flex-shrink: 0; }
-    .cand-placeholder { width: 52px; height: 52px; border-radius: 999px; background: #e2e8f0; color: #475569; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; flex-shrink: 0; }
-    .badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; margin-left: 6px; }
-    .muted { color: #475569; font-size: 0.875rem; margin: 6px 0 0; }
-    .upload-preview { margin-top: 8px; width: 72px; height: 72px; border-radius: 999px; object-fit: cover; border: 1px solid #cbd5e1; display: none; }
+
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      min-width: 440px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 0.92rem;
+    }
+
+    .msg {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #bfdbfe;
+      margin-top: 12px;
+      font-size: 0.92rem;
+      overflow-wrap: anywhere;
+    }
+
+    .cand-item {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      background: #f8fafc;
+    }
+
+    .cand-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+
+    .cand-header {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .cand-avatar {
+      width: 54px;
+      height: 54px;
+      border-radius: 999px;
+      object-fit: cover;
+      border: 1px solid #cbd5e1;
+      background: #e2e8f0;
+      flex-shrink: 0;
+    }
+
+    .cand-placeholder {
+      width: 54px;
+      height: 54px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+      margin-left: 4px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin: 6px 0 0;
+      overflow-wrap: anywhere;
+    }
+
+    .upload-preview {
+      margin-top: 10px;
+      width: 72px;
+      height: 72px;
+      border-radius: 999px;
+      object-fit: cover;
+      border: 1px solid #cbd5e1;
+      display: none;
+    }
+
+    @media (max-width: 640px) {
+      .container { padding: 16px 12px 48px; }
+      .card { padding: 16px; border-radius: 12px; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .topbar-row { flex-direction: column; align-items: stretch; }
+      .topbar-actions { flex-direction: column; align-items: stretch; }
+      .topbar-actions .nav-link,
+      .topbar-actions button { width: 100%; }
+      #loginBtn,
+      #toggleElectionBtn,
+      #refreshBtn,
+      #addCandBtn,
+      #resetVotesBtn { width: 100%; }
+      .cand-top { flex-direction: column; align-items: stretch; }
+      .cand-top .del-cand-btn { width: 100%; }
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="card">
-      <div class="row" style="justify-content: space-between;">
-        <h1 style="margin:0;">Election Admin Dashboard</h1>
-        <div class="row" style="margin:0;">
-          <a href="index.html" style="margin-right: 12px;">Voting Page</a>
-          <button id="logoutBtn" class="secondary" style="display:none;">Sign Out</button>
+      <div class="topbar-row">
+        <h1>Election Admin Dashboard</h1>
+        <div class="topbar-actions">
+          <a class="nav-link" href="index.html">Voting Page</a>
+          <button id="logoutBtn" class="secondary" type="button" style="display:none;">Sign Out</button>
         </div>
       </div>
-      <div id="authBox" style="margin-top:12px;">
+      <div id="authBox" style="margin-top:14px;">
         <div class="grid-2">
           <div>
             <label for="emailInput">Admin Email</label>
-            <input id="emailInput" type="email" placeholder="valloraadsouza@gmail.com" />
+            <input id="emailInput" type="email" autocomplete="email" placeholder="valloraadsouza@gmail.com" />
           </div>
           <div>
             <label for="passwordInput">Password</label>
-            <input id="passwordInput" type="password" placeholder="Password" />
+            <input id="passwordInput" type="password" autocomplete="current-password" placeholder="Password" />
           </div>
         </div>
-        <button id="loginBtn">Sign In</button>
+        <button id="loginBtn" type="button">Sign In</button>
       </div>
       <div id="statusMsg" class="msg" style="display:none;"></div>
     </div>
@@ -64,20 +303,22 @@
       <div class="card">
         <h2>Election Status</h2>
         <p id="electionStatusText">Loading...</p>
-        <button id="toggleElectionBtn">Toggle Election Status</button>
+        <button id="toggleElectionBtn" type="button">Toggle Election Status</button>
       </div>
 
       <div class="card">
-        <div class="row" style="justify-content: space-between;">
+        <div class="topbar-row" style="margin-bottom: 6px;">
           <h2 style="margin:0;">Live Vote Tally</h2>
-          <button id="refreshBtn" class="secondary">Refresh</button>
+          <button id="refreshBtn" class="secondary" type="button">Refresh</button>
         </div>
-        <table>
-          <thead>
-            <tr><th>Candidate</th><th>Position</th><th>Grade/Class</th><th>Votes</th></tr>
-          </thead>
-          <tbody id="tallyBody"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Candidate</th><th>Position</th><th>Grade/Class</th><th>Votes</th></tr>
+            </thead>
+            <tbody id="tallyBody"></tbody>
+          </table>
+        </div>
       </div>
 
       <div class="card">
@@ -131,15 +372,15 @@
           <textarea id="candManifesto" rows="2" placeholder="Additional manifesto details if needed"></textarea>
         </div>
 
-        <button id="addCandBtn">Add Candidate</button>
+        <button id="addCandBtn" type="button">Add Candidate</button>
 
-        <h3 style="margin-top:24px;">Current Candidates</h3>
+        <h3>Current Candidates</h3>
         <div id="candList"></div>
       </div>
 
       <div class="card">
         <h2>Danger Zone</h2>
-        <button id="resetVotesBtn" class="danger">Reset All Votes</button>
+        <button id="resetVotesBtn" class="danger" type="button">Reset All Votes</button>
       </div>
     </div>
   </div>
@@ -233,7 +474,7 @@
         return;
       }
       authBox.style.display = "none";
-      logoutBtn.style.display = "inline-block";
+      logoutBtn.style.display = "inline-flex";
       if ((user.email || "").toLowerCase() !== ADMIN_EMAIL) {
         dashboard.style.display = "none";
         showMsg("Access denied: signed in as " + user.email);
@@ -293,7 +534,7 @@
         const div = document.createElement("div");
         div.className = "cand-item";
         div.innerHTML = `
-          <div class="row" style="justify-content: space-between; margin-bottom: 4px;">
+          <div class="cand-top">
             <div class="cand-header">
               ${avatarHtml}
               <div>
